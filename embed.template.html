@@ -1,0 +1,46 @@
+<portrait-mascot data-directions="DIRECTIONS_URL" data-reactions="REACTIONS_URL"></portrait-mascot>
+<script>
+if (!customElements.get("portrait-mascot")) {
+    customElements.define("portrait-mascot", class extends HTMLElement {
+        connectedCallback() {
+            const button = document.createElement("button")
+            button.type = "button"
+            button.setAttribute("aria-label", "Play a mascot reaction")
+            button.style.cssText = "display:inline-block;width:140px;height:140px;padding:0;border:0;background:transparent center/300% 300% no-repeat;cursor:pointer"
+            this.replaceChildren(button)
+            let gaze = 4, reacting = false, clicks = 0
+            const draw = (url, cell) => {
+                button.style.backgroundImage = 'url("' + url + '")'
+                button.style.backgroundPosition = (cell % 3 * 50) + "% " + (Math.floor(cell / 3) * 50) + "%"
+            }
+            draw(this.dataset.directions, gaze)
+            this.events = new AbortController()
+            if (matchMedia("(hover:hover) and (pointer:fine)").matches) {
+                window.addEventListener("pointermove", event => {
+                    const rect = button.getBoundingClientRect()
+                    const x = event.clientX - rect.left - rect.width / 2
+                    const y = event.clientY - rect.top - rect.height / 2
+                    const sector = (Math.round(Math.atan2(y,x) * 4 / Math.PI) + 8) % 8
+                    const next = Math.hypot(x,y) < 30 ? 4 : [5,8,7,6,3,0,1,2][sector]
+                    if (next === gaze) return
+                    gaze = next
+                    if (!reacting) draw(this.dataset.directions, gaze)
+                }, {signal:this.events.signal, passive:true})
+            }
+            button.onclick = () => {
+                clearTimeout(this.timer)
+                reacting = true
+                draw(this.dataset.reactions, clicks++ % 9)
+                this.timer = setTimeout(() => {
+                    reacting = false
+                    draw(this.dataset.directions, gaze)
+                }, 600)
+            }
+        }
+        disconnectedCallback() {
+            this.events.abort()
+            clearTimeout(this.timer)
+        }
+    })
+}
+</script>
